@@ -1,0 +1,70 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="favicon.png"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>סידור עבודה</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#fff;color:#14161a;font-family:Heebo,Arial,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100vh;padding:.6vw 1vw 0}
+.h{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #14161a;padding-bottom:.3vw;margin-bottom:.4vw}
+.h h1{margin:0;font-size:clamp(22px,2.2vw,48px);font-weight:800;line-height:1}.h .s{font-size:clamp(14px,1.05vw,24px);color:#5d6470}
+.ck{text-align:left}.ck b{display:block;font-size:clamp(22px,2.2vw,48px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;direction:ltr}
+#wrap{flex:1 1 auto;min-height:0;overflow:hidden;position:relative}
+table{width:100%;table-layout:fixed;border-collapse:collapse}
+th,td{border:1px solid #d9dce1;padding:.15vw .4vw;line-height:1.15;vertical-align:top;text-align:right}
+thead th{background:#eef0f3;text-align:center;font-weight:800;font-size:1.1em;position:sticky;top:0;z-index:1}
+thead th.t{background:#e8a200;color:#000}
+tbody th{width:12%;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fafbfc}
+td b{display:block;font-weight:700}td .j{color:#5d6470;direction:ltr;unicode-bidi:isolate}
+td.t{background:#fff4d6}td.o{background:#f1f2f4;color:#5d6470;text-align:center;vertical-align:middle;font-weight:700}
+.tk{flex:0 0 auto;height:clamp(40px,4vw,80px);background:#14161a;color:#fff;overflow:hidden;position:relative;direction:ltr;margin:0 -1vw;display:flex;align-items:center}
+.tk span{position:absolute;white-space:nowrap;direction:rtl;font-size:clamp(20px,2vw,44px);font-weight:700;will-change:transform}
+.tk.e{display:none}
+.ft{display:flex;justify-content:space-between;align-items:center;color:#8a909a;font-size:12px;padding:.2vw 0}
+.zb{display:flex;gap:6px}.zb button{font:700 18px Arial;width:40px;height:32px;border:1px solid #c9ccd2;background:#fff;border-radius:6px;cursor:pointer}
+.msg{padding:40px;text-align:center;font-size:28px;color:#5d6470}
+.stale{color:#c8231d;font-weight:700}
+</style></head><body><div id="app"><div class="h"><div><h1>סידור עבודה</h1><span class="s" id="wk"></span></div><div class="ck"><b id="clk"></b><span class="s" id="dt"></span></div></div>
+<div id="wrap"><div class="msg">טוען…</div></div>
+<div class="ft"><span id="upd"></span><span class="zb"><button id="zm" title="הקטנת הכתב">−</button><button id="zp" title="הגדלת הכתב">+</button></span></div>
+<div class="tk e" id="tk"><span id="tkt"></span></div></div>
+<script>
+var EXEC='https://script.google.com/macros/s/AKfycbyDdlr8SF5ir9dFZB-O5xTefYXb543I1ohNNgjV4aKa4Hox6OG0vBJgnt3hhB8EFAB8KA/exec';
+/* the screen key comes in the address after #k= and is not written in this file */
+var KEY=(/[#&]k=([\w-]+)/.exec(location.hash)||[])[1]||'',DATA=null,LAST=0,Z=1,DAYN=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+try{Z=parseFloat(localStorage.getItem('scrZoom'))||1}catch(e){}
+function $(id){return document.getElementById(id)}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function iso(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(x<10?'0':'')+x}
+function dil(s){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?m[3]+'/'+m[2]+'/'+m[1]:s}
+function sun(){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-d.getDay());return iso(d)}
+function load(){if(!KEY){$('wrap').innerHTML='<div class="msg">חסר מפתח המסך בכתובת (#k=…).</div>';return}
+  fetch(EXEC+'?screen='+encodeURIComponent(KEY)+'&data=1',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j&&j.ok){if(j.data){try{DATA=JSON.parse(j.data)}catch(e){}}LAST=Date.now()}else if(j&&j.error){$('wrap').innerHTML='<div class="msg">'+esc(j.error)+'</div>';return}draw()}).catch(function(){draw()})}
+function draw(){
+  var now=new Date(),td=iso(now);$('clk').textContent=(now.getHours()<10?'0':'')+now.getHours()+':'+(now.getMinutes()<10?'0':'')+now.getMinutes();
+  $('dt').textContent='יום '+DAYN[now.getDay()]+' · '+dil(td);
+  var w=DATA&&DATA.weeks&&DATA.weeks[sun()],wrap=$('wrap');
+  if(!DATA){wrap.innerHTML='<div class="msg">אין עדיין נתונים לסידור.</div>';return}
+  ticker((DATA.notes||[]).filter(Boolean));
+  if(!w||!w.workers||!w.workers.length){wrap.innerHTML='<div class="msg">עדיין אין סידור לשבוע הזה.</div>';$('wk').textContent=''}
+  else{
+    $('wk').textContent=dil(w.days[0])+' – '+dil(w.days[w.days.length-1]);
+    var h='<table id="tb"><thead><tr><th>עובד</th>';
+    w.days.forEach(function(d){var x=new Date(d+'T12:00:00');h+='<th'+(d===td?' class="t"':'')+'>'+DAYN[x.getDay()]+' '+dil(d).slice(0,5)+'</th>'});
+    h+='</tr></thead><tbody>';
+    w.workers.forEach(function(n){h+='<tr><th>'+esc(n)+'</th>';w.days.forEach(function(d){var c=(w.cells||{})[n+'|'+d];
+      if(!c)h+='<td'+(d===td?' class="t"':'')+'></td>';else if(c.off)h+='<td class="o">'+esc(c.off)+'</td>';
+      else h+='<td'+(d===td?' class="t"':'')+'><b>'+esc(c.l||'—')+'</b>'+((c.b||c.j)?'<span>'+esc(c.b||'')+(c.b&&c.j?' · ':'')+(c.j?'<span class="j">'+esc(c.j)+'</span>':'')+'</span>':'')+'</td>'});h+='</tr>'});
+    wrap.innerHTML=h+'</tbody></table>';fit()}
+  var age=DATA.at?Math.round((Date.now()-DATA.at)/60000):0,u=DATA.at?new Date(DATA.at):null;
+  $('upd').innerHTML=u?('הסידור עודכן ב-'+dil(iso(u))+' '+(u.getHours()<10?'0':'')+u.getHours()+':'+(u.getMinutes()<10?'0':'')+u.getMinutes())+(LAST&&Date.now()-LAST>5*60000?' · <span class="stale">אין חיבור לשרת</span>':''):'';
+}
+/* the week fills the screen; + and − change the letters from there, and a table taller than the screen scrolls slowly */
+function fit(){var t=$('tb'),wrap=$('wrap');if(!t)return;var fs=Math.max(12,window.innerWidth/80);t.style.fontSize=fs+'px';var n=0;
+  while(t.offsetHeight>wrap.clientHeight&&fs>9&&n++<80){fs-=.5;t.style.fontSize=fs+'px'}t.style.fontSize=(fs*Z)+'px'}
+var sc=0,sdir=1;setInterval(function(){var w=$('wrap');if(w.scrollHeight<=w.clientHeight+2){w.scrollTop=0;return}sc+=sdir*1;if(sc>=w.scrollHeight-w.clientHeight+40){sdir=-1}if(sc<=-40){sdir=1}w.scrollTop=Math.max(0,sc)},60);
+var tkTxt='',tx=0;
+function ticker(L){var t=L.join('     ✦     ');if(t===tkTxt)return;tkTxt=t;$('tk').classList.toggle('e',!t);$('tkt').textContent=t;tx=-$('tkt').offsetWidth}
+(function run(){var s=$('tkt'),b=$('tk');if(tkTxt){tx+=Math.max(1.2,window.innerWidth/900);if(tx>b.clientWidth)tx=-s.offsetWidth;s.style.transform='translateX('+tx+'px)'}requestAnimationFrame(run)})();
+function zoom(d){Z=Math.min(2.5,Math.max(.5,Math.round((Z+d)*10)/10));try{localStorage.setItem('scrZoom',String(Z))}catch(e){}fit()}
+$('zp').onclick=function(){zoom(.1)};$('zm').onclick=function(){zoom(-.1)};
+document.addEventListener('keydown',function(e){if(e.key==='+'||e.key==='=')zoom(.1);if(e.key==='-')zoom(-.1)});
+window.addEventListener('resize',fit);
+load();setInterval(load,20000);setInterval(draw,30000);
+</script></body></html>
